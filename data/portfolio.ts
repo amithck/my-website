@@ -134,14 +134,14 @@ export const portfolioData: PortfolioData = {
     {
       id: 'ethical-dimensions-ai',
       title: 'Ethical Dimensions of AI: A Critical Examination',
-      description: 'Analytical research paper examining structural, political, and economic factors influencing ethical risks in AI and automated decision-making.',
+      description: 'Examines the ethical risks of AI-generated avatars of deceased people, including consent, posthumous privacy, grief, and the commercialization of identity.',
       longDescription:
-        'Authoring an analytical research paper critically examining the structural, political, and economic forces shaping a significant ethical issue in AI, including algorithmic bias, surveillance, data privacy, and governance of automated decision-making. Synthesizing scholarly literature and theoretical frameworks to analyze implications for equity, accountability, and public trust in AI systems. Connecting academic theory to concrete real-world cases to develop evidence-based recommendations for more just and responsible AI development and deployment.',
+        'Analyzes griefbots and digital afterlife avatars that use a person’s messages, recordings, and other personal data to simulate them after death. Examines the need for explicit pre-mortem consent, the privacy of the deceased and surviving correspondents, potential effects on grief, commercial exploitation, and the risk of presenting generated statements as authentic. Uses the Roman Mazurenko chatbot case and Kantian and justice-oriented frameworks to develop recommendations for transparent, consent-based, and accountable design.',
       technologies: ['AI Ethics', 'Policy Research', 'Academic Writing', 'Critical Analysis', 'Responsible AI'],
       highlights: [
-        'Structural, political, and economic analysis of AI ethics',
-        'Evidence-based recommendations for accountable deployment',
-        'Bridges theory and real-world governance challenges',
+        'Analyzes consent, posthumous privacy, emotional risks, and commercial incentives',
+        'Evaluates the Roman Mazurenko chatbot case through ethical frameworks',
+        'Recommends explicit consent, transparency, and protections against exploitation',
       ],
       startDate: 'Aug 2026',
       endDate: 'Present',
