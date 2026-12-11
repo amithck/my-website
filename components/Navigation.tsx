@@ -13,14 +13,14 @@ export default function Navigation() {
   }, []);
 
   const navItems = [
-    { href: "#about", label: "About" },
-    { href: "#experience", label: "Experience" },
-    { href: "#projects", label: "Projects" },
-    { href: "#publications", label: "Publications" },
-    { href: "#skills", label: "Skills" },
-    { href: "#activities", label: "Activities" },
-    { href: "#blog", label: "Blog" },
-    { href: "#contact", label: "Contact" },
+    { href: "/#about", label: "About" },
+    { href: "/#experience", label: "Experience" },
+    { href: "/#projects", label: "Projects" },
+    { href: "/#publications", label: "Publications" },
+    { href: "/#skills", label: "Skills" },
+    { href: "/#activities", label: "Activities" },
+    { href: "/#blog", label: "Blog" },
+    { href: "/#contact", label: "Contact" },
   ];
 
   return (
