@@ -420,7 +420,7 @@ For issues or questions:
 
 1. Check existing issues
 2. Create a new issue with details
-3. Contact me at amith.kowshik@gmail.com
+3. Contact me at akowshik@umd.edu
 
 ## Changelog
 

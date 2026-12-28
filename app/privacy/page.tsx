@@ -127,10 +127,10 @@ export default function PrivacyPage() {
               If you have questions about this privacy policy, please contact me
               at{" "}
               <a
-                href="mailto:amith.kowshik@gmail.com"
+                href="mailto:akowshik@umd.edu"
                 className="text-blue-600 dark:text-blue-400 hover:underline"
               >
-                amith.kowshik@gmail.com
+                akowshik@umd.edu
               </a>
             </p>
           </section>
