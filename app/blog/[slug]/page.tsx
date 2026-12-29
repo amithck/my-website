@@ -68,7 +68,10 @@ export default async function BlogPostPage({
     );
   }
 
-  const htmlContent = await marked(post.content);
+  const renderer = new marked.Renderer();
+  renderer.heading = (text, level, raw) =>
+    `<h${level} id="${slugify(raw)}">${text}</h${level}>\n`;
+  const htmlContent = await marked(post.content, { renderer });
 
   return (
     <main className="blog-page blog-article-page pt-24 pb-12">
@@ -98,7 +101,7 @@ export default async function BlogPostPage({
         <article className="blog-article">
           <header className="blog-article-header mb-8">
             <div className="blog-signal-line"><span /> TRANSMISSION / {post.readingTime} MINUTE READ</div>
-            <h1 className="blog-display text-4xl sm:text-6xl font-bold text-slate-900 dark:text-white mb-4">
+            <h1 id={slugify(post.title)} className="blog-display text-4xl sm:text-6xl font-bold text-slate-900 dark:text-white mb-4">
               {post.title}
             </h1>
 

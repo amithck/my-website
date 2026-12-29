@@ -24,6 +24,7 @@ Content
 - Automatic blog post generation
 - Resume parsing from LaTeX
 - JSON configuration for easy customization
+- Retrieval-augmented portfolio Q&A with streamed answers and source links
 
 SEO & Analytics
 
@@ -59,9 +60,14 @@ portfolio/
 │       ├── BlogSection.tsx
 │       └── ContactSection.tsx
 ├── data/                    # Content and data
-│   └── portfolio.ts        # Portfolio data from resume
+│   ├── portfolio.ts        # Portfolio data from resume
+│   └── rag-index.json       # Generated, sanitized embedding index
 ├── lib/                     # Utility functions
 │   └── blog.ts             # Blog utilities
+│   └── rag/                 # Gemini config and retrieval helpers
+├── scripts/
+│   ├── ingest.ts            # Build/update the local RAG index
+│   └── test-rag.ts          # Run retrieval and answer checks
 ├── utils/                   # Helper functions
 │   ├── resume-parser.ts    # LaTeX resume parser
 │   └── helpers.ts          # Common utilities
@@ -81,7 +87,7 @@ portfolio/
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22+
 - npm or yarn
 
 ### Installation
@@ -101,11 +107,14 @@ npm install
 yarn install
 ```
 
-3. Create `.env.local` (optional for local development):
+3. Create `.env.local` and add the server-side Gemini API key:
 
 ```bash
 cp .env.example .env.local
+# Edit .env.local and set GEMINI_API_KEY=...
 ```
+
+Never use a `NEXT_PUBLIC_` prefix for `GEMINI_API_KEY`, and never commit `.env.local`.
 
 4. Run the development server:
 
@@ -264,6 +273,44 @@ Your content here...
 
 3. Blog pages are automatically generated!
 
+## Ask Me Anything (RAG)
+
+The site chat answers questions using the CV, portfolio data, blog posts, and
+`content/about-me.md`. That file contains TODO prompts only; replace them with
+facts you want visitors to ask about. Unfilled TODOs are skipped during
+ingestion.
+
+### Build and test the knowledge index
+
+Set `GEMINI_API_KEY` in `.env.local`, then run:
+
+```bash
+npm run ingest
+npm run test:rag
+```
+
+Ingestion uses `gemini-embedding-2` with 768-dimensional vectors. It creates
+one vector per content chunk, reuses unchanged vectors by content hash, and
+writes the index to `data/rag-index.json`. Commit the generated index with
+content changes so it is included in deployment. Re-run ingestion whenever the
+CV, portfolio, blog, or about-me content changes.
+
+The ingestion pipeline excludes phone numbers, email addresses, URLs, street
+addresses, and the CV's location lines before embedding. It also refuses to
+write the index if contact or address information is detected in a chunk. Do
+not add private contact details or addresses to `content/about-me.md`.
+
+`npm run test:rag` checks 18 questions, including unanswered, off-topic, and
+prompt-injection examples. It prints retrieved chunks, cosine scores, and
+streamed answers. Review the checks and adjust the relevance cutoff in
+[`lib/rag/config.ts`](lib/rag/config.ts) if relevant questions are rejected or
+unrelated questions retrieve chunks.
+
+The API uses `gemini-3.5-flash-lite` for streamed generation. Both model IDs and
+the embedding dimension are centralized in
+[`lib/rag/config.ts`](lib/rag/config.ts). Gemini receives the question and
+retrieved, sanitized chunks; the browser never receives the API key.
+
 ### Blog Utilities
 
 Available functions in [`lib/blog.ts`](lib/blog.ts):
@@ -299,6 +346,7 @@ Vercel supports Next.js and serverless API routes, so this site is a good fit.
 2. Import the project in Vercel
 3. Set these environment variables in the Vercel dashboard:
    - `SITE_URL`
+   - `GEMINI_API_KEY` (server-side only)
    - `GOOGLE_SITE_VERIFICATION` (optional)
    - `SMTP_HOST`
    - `SMTP_PORT`
@@ -311,12 +359,35 @@ Vercel supports Next.js and serverless API routes, so this site is a good fit.
 vercel
 ```
 
-The contact form backend at `/api/contact` will work on Vercel. If you want a static-only deploy, use GitHub Pages instead, but the API route won’t work there.
+Run `npm run ingest` before deploying and commit the generated `data/rag-index.json`.
+After changing the Gemini key or index, redeploy. The contact form backend at
+`/api/contact` will work on Vercel. If you want a static-only deploy, use GitHub
+Pages instead, but the API routes won’t work there.
+
+### Configure Vercel WAF rate limiting for chat
+
+The app does not rate limit requests in code. Protect `/api/chat` with a Vercel
+[Firewall rule](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting):
+
+1. Open the project and choose **Firewall → Configure → + New Rule**.
+2. Name the rule (for example, `Limit portfolio chat`).
+3. Add conditions: **Request Path** equals `/api/chat` and **Request Method**
+   equals `POST`.
+4. Set the action to **Rate Limit**, choose **Fixed Window**, and select **IP**
+   as the counting key.
+5. Choose a time window and request limit appropriate for the site (for
+   example, 10 requests per 10 minutes per IP). Keep the default **Too Many
+   Requests (429)** action.
+6. Save the rule, review the changes, then **Publish** them.
+
+Rate limit counters are per region, so traffic distributed across regions can
+exceed the configured per-region threshold. The chat widget displays a friendly
+retry message when the WAF or Gemini returns HTTP 429.
 
 ### Docker
 
 ```dockerfile
-FROM node:18-alpine
+FROM node:22-alpine
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -794,7 +865,7 @@ Use this checklist to verify your portfolio is properly set up and ready for dep
 
 ## Environment & Dependencies
 
-- [ ] Node.js 18+ installed
+- [ ] Node.js 22+ installed
 - [ ] `npm install` completed successfully
 - [ ] No dependency warnings or errors
 - [ ] `npm run dev` starts without errors

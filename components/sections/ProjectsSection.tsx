@@ -19,7 +19,7 @@ export default function ProjectsSection() {
 
         <div className="space-y-5">
           {featured.map((project) => (
-            <details key={project.id} className="group border-y border-[#cbd0c7] dark:border-slate-700">
+            <details id={project.id} key={project.id} className="group border-y border-[#cbd0c7] dark:border-slate-700">
               <summary className="list-none cursor-pointer py-7 sm:py-8">
                 <div className="grid lg:grid-cols-[5rem_1fr_auto] gap-4 lg:gap-8 items-start">
                   <span className="font-mono text-xs text-[#e85d3f]">{project.year ?? "--"}</span>

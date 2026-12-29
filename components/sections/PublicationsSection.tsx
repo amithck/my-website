@@ -3,9 +3,9 @@
 import { portfolioData } from "@/data/portfolio";
 
 export default function PublicationsSection() {
-  const { publications } = portfolioData;
+  const { publications, awards } = portfolioData;
 
-  if (!publications || publications.length === 0) {
+  if (publications.length === 0 && awards.length === 0) {
     return null;
   }
 
@@ -15,11 +15,11 @@ export default function PublicationsSection() {
       className="section bg-slate-50 dark:bg-slate-900/50"
     >
       <div className="container-narrow">
-        <h2 className="section-title">Publications</h2>
+        <h2 className="section-title">Publications &amp; Awards</h2>
 
         <div className="border-t border-[#cbd0c7] dark:border-slate-700">
           {publications.map((pub, idx) => (
-            <article key={pub.id} className="grid md:grid-cols-[7rem_1fr_auto] gap-5 md:gap-10 py-8 border-b border-[#cbd0c7] dark:border-slate-700 group">
+            <article id={`publication-${pub.id}`} key={pub.id} className="grid md:grid-cols-[7rem_1fr_auto] gap-5 md:gap-10 py-8 border-b border-[#cbd0c7] dark:border-slate-700 group">
               <div className="font-mono text-xs text-[#e85d3f]">0{idx + 1}<br /><span className="text-slate-500">{pub.year}</span></div>
               <div>
               {/* Title */}
@@ -100,6 +100,42 @@ export default function PublicationsSection() {
             </article>
           ))}
         </div>
+
+        {awards.length > 0 && (
+          <div className="mt-12">
+            <h3 className="font-mono text-xs uppercase tracking-[0.22em] text-[#e85d3f] mb-5">
+              Awards
+            </h3>
+            <div className="border-t border-[#cbd0c7] dark:border-slate-700">
+              {awards.map((award, idx) => (
+                <article
+                  id={`award-${award.id}`}
+                  key={award.id}
+                  className="grid md:grid-cols-[7rem_1fr] gap-5 md:gap-10 py-8 border-b border-[#cbd0c7] dark:border-slate-700"
+                >
+                  <div className="font-mono text-xs text-[#e85d3f]">
+                    0{idx + 1}
+                    <br />
+                    <span className="text-slate-500">{award.date}</span>
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-bold tracking-tight text-[#142326] dark:text-white">
+                      {award.title}
+                    </h3>
+                    <p className="text-[#e85d3f] font-medium mt-2">
+                      {award.issuer}
+                    </p>
+                    {award.description && (
+                      <p className="text-sm text-slate-600 dark:text-slate-400 mt-3">
+                        {award.description}
+                      </p>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

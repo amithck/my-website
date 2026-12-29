@@ -12,7 +12,7 @@ export default function SkillsSection() {
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-12">
           {skills.map((category, idx) => (
-            <div key={idx} className="border-t-2 border-[#142326] dark:border-slate-300 pt-4">
+            <div id={`skill-${idx + 1}`} key={idx} className="border-t-2 border-[#142326] dark:border-slate-300 pt-4">
               <h3 className="font-mono text-xs uppercase tracking-[0.18em] text-[#e85d3f] mb-5">
                 {category.name}
               </h3>
