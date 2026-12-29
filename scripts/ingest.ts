@@ -31,6 +31,15 @@ function hashDocument(document: CorpusDocument): string {
     .digest('hex');
 }
 
+function formatIndex(index: RagIndex): string {
+  const formatted = JSON.stringify(index, null, 2).replace(
+    /("embedding": )\[\n([\s\S]*?)\n\s+\]/g,
+    (_match, property: string, values: string) =>
+      `${property}[${values.replace(/\s+/g, ' ').trim()}]`,
+  );
+  return `${formatted}\n`;
+}
+
 async function readExistingIndex(): Promise<RagIndex> {
   try {
     const content = await readFile(outputPath, 'utf8');
@@ -187,7 +196,7 @@ async function main(): Promise<void> {
   };
   await mkdir(path.dirname(outputPath), { recursive: true });
   const temporaryPath = `${outputPath}.tmp`;
-  await writeFile(temporaryPath, `${JSON.stringify(index)}\n`, 'utf8');
+  await writeFile(temporaryPath, formatIndex(index), 'utf8');
   await rename(temporaryPath, outputPath);
 
   console.log(

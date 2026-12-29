@@ -1,14 +1,66 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { portfolioData } from '@/data/portfolio';
 import { buildMarkdownDocuments, buildPortfolioDocuments } from '@/lib/rag/corpus';
+import { isContactQuestion } from '@/lib/rag/contact';
 import { containsPrivateInformation } from '@/lib/rag/privacy';
 import { parseFrontmatter } from '@/utils/helpers';
+import { POST as chatPost } from '@/app/api/chat/route';
 
 function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
 async function main(): Promise<void> {
+  for (const question of [
+    'How can I contact you?',
+    'What is your email address?',
+    'Could you share your email?',
+  ]) {
+    assert.equal(isContactQuestion(question), true);
+  }
+  for (const question of [
+    'How does your email classification project work?',
+    'What was your role in the college music club?',
+    'What is your favorite food?',
+  ]) {
+    assert.equal(isContactQuestion(question), false);
+  }
+
+  const contactResponse = await chatPost(
+    new Request('http://localhost/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'What is your email address?' }),
+    }),
+  );
+  assert.equal(contactResponse.status, 200);
+  const contactEvents = await contactResponse.text();
+  const email = portfolioData.personalInfo.email;
+  assert.ok(contactEvents.includes(email));
+  assert.ok(contactEvents.includes(`mailto:${email}`));
+  assert.ok(contactEvents.includes('/#contact'));
+
+  const phoneResponse = await chatPost(
+    new Request('http://localhost/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'What is your phone number?' }),
+    }),
+  );
+  assert.equal(phoneResponse.status, 200);
+  const phoneEvents = await phoneResponse.text();
+  const phoneValues = Object.entries(portfolioData.personalInfo).flatMap(
+    ([key, value]) =>
+      /phone|mobile|telephone/i.test(key) && typeof value === 'string'
+        ? [value]
+        : [],
+  );
+  assert.ok(phoneValues.length > 0, 'The test should check the configured phone field.');
+  for (const phone of phoneValues) {
+    assert.equal(phoneEvents.includes(phone), false, 'A contact answer exposed a phone number.');
+  }
+
   for (const text of ['Built a test suite.', 'Road trips are fun.', 'Suite stories.', 'https://example.com']) {
     assert.equal(containsPrivateInformation(text), false, `False-positive privacy match: ${text}`);
   }

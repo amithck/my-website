@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import ragIndexData from '@/data/rag-index.json';
+import { portfolioData } from '@/data/portfolio';
 import { createGeminiClient, embedQuery, getHttpStatus } from '@/lib/rag/gemini';
 import { RAG_CONFIG } from '@/lib/rag/config';
+import { isContactQuestion } from '@/lib/rag/contact';
 import { buildGroundedInput, SYSTEM_INSTRUCTION } from '@/lib/rag/prompt';
 import { containsPrivateInformation } from '@/lib/rag/privacy';
 import { retrieveChunks } from '@/lib/rag/retrieval';
@@ -27,6 +29,7 @@ function streamResponse(
     delta?: { type?: string; text?: string };
     error?: { code?: string; message?: string };
   }>,
+  fallbackAnswer = "I don't know that one.",
 ): Response {
   const encoder = new TextEncoder();
   const readable = new ReadableStream<Uint8Array>({
@@ -36,7 +39,7 @@ function streamResponse(
 
       send('sources', sources);
       if (!stream) {
-        send('token', "I don't know that one.");
+        send('token', fallbackAnswer);
         send('done', {});
         controller.close();
         return;
@@ -135,6 +138,28 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: `Questions must be ${RAG_CONFIG.maxQuestionCharacters} characters or fewer.` },
       { status: 400 },
+    );
+  }
+
+  if (isContactQuestion(question)) {
+    const email = portfolioData.personalInfo.email;
+    return streamResponse(
+      [
+        {
+          title: 'Email Amith',
+          source: 'Contact',
+          url: `mailto:${email}`,
+          score: 1,
+        },
+        {
+          title: 'Contact form',
+          source: 'Contact',
+          url: '/#contact',
+          score: 1,
+        },
+      ],
+      undefined,
+      `You can email Amith at ${email} or use the contact form on the portfolio.`,
     );
   }
 

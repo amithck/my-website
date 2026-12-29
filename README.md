@@ -320,9 +320,11 @@ unrelated questions retrieve chunks.
 
 The API uses `gemini-3.5-flash-lite` for streamed generation. Both model IDs and
 the embedding dimension are centralized in
-[`lib/rag/config.ts`](lib/rag/config.ts). Gemini receives the question and
-retrieved, sanitized chunks for generation, with `store: false`; the browser
-never receives the API key.
+[`lib/rag/config.ts`](lib/rag/config.ts). Gemini receives portfolio questions
+and retrieved, sanitized chunks for generation, with `store: false`; direct
+contact questions are answered by the route without calling Gemini. Contact
+details are never included in the RAG index, and the browser never receives the
+API key.
 
 ### Blog Utilities
 

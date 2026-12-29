@@ -64,9 +64,11 @@ export default function PrivacyPage() {
               <li>Subject matter</li>
             </ul>
             <p className="mt-4 text-slate-700 dark:text-slate-300">
-              When you use the AI chat, your question and relevant public
-              portfolio content are sent to the Google Gemini API to generate
-              an answer. Chat requests use the API&apos;s{" "}
+              Portfolio questions and relevant public portfolio content are
+              sent to the Google Gemini API to generate an answer. Questions
+              asking how to contact me are answered directly by this site; the
+              email address is not sent to Gemini. Gemini requests use the
+              API&apos;s{" "}
               <code>store: false</code> option so they are not retained as
               stored Interactions API resources. Google&apos;s other processing
               of these requests is governed by its applicable terms and privacy
