@@ -22,7 +22,7 @@ const testQuestions: TestQuestion[] = [
   { question: 'What did your machine-learning cost forecasting internship achieve?', expected: 'Technical Intern' },
   { question: 'What did you build during your Fidelity Investments internship?', expected: 'Fidelity Investments' },
   { question: 'How does your calibration project handle noisy labels?', expected: 'Calibration' },
-  { question: 'What is CCM in your deep vision classifier project?', expected: 'Geometric Error Prediction' },
+  { question: 'What cosine margin does your deep vision classifier use?', expected: 'Geometric Error Prediction' },
   { question: 'What ethical AI issues did your research paper examine?', expected: 'Ethical Dimensions' },
   { question: 'What features did you build for the On-The-Go Rental System?', expected: 'On-The-Go Rental System' },
   { question: 'Who co-authored your crowd monitoring paper and where was it published?', expected: 'Crowd Control' },
@@ -79,6 +79,7 @@ async function main(): Promise<void> {
 
   const ai = createGeminiClient();
   let mismatches = 0;
+  let answerFailures = 0;
   const relevantScores: number[] = [];
   const noMatchScores: number[] = [];
 
@@ -125,15 +126,26 @@ async function main(): Promise<void> {
           `[Reference ${position + 1}: ${chunk.title} | Source: ${chunk.source}]\n${chunk.text}`,
       )
       .join('\n\n');
-    const answer = retrieved.length
-      ? await streamAnswer(ai, test.question, context)
-      : "I don't know that one.";
+    let answer: string;
+    if (retrieved.length === 0) {
+      answer = "I don't know that one.";
+    } else {
+      try {
+        answer = await streamAnswer(ai, test.question, context);
+      } catch (error) {
+        answerFailures += 1;
+        answer = `[Generation failed: ${
+          error instanceof Error ? error.message : String(error)
+        }]`;
+      }
+    }
     console.log(`Answer: ${answer}`);
   }
 
   console.log(
-    `\nCompleted ${testQuestions.length} questions; ${mismatches} retrieval checks need review.`,
+    `\nCompleted ${testQuestions.length} questions; ${mismatches} retrieval checks need review; ${answerFailures} answer generations failed.`,
   );
+  if (answerFailures > 0) process.exitCode = 1;
   if (relevantScores.length && noMatchScores.length) {
     const weakestRelevant = Math.min(...relevantScores);
     const strongestNoMatch = Math.max(...noMatchScores);

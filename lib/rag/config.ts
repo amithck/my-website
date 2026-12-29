@@ -5,7 +5,7 @@ export const RAG_CONFIG = {
   },
   embeddingDimensions: 768,
   topK: 5,
-  minimumSimilarity: 0.42,
+  minimumSimilarity: 0.642,
   maxQuestionCharacters: 500,
   targetChunkWords: 300,
   minimumChunkWords: 140,
