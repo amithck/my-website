@@ -7,7 +7,8 @@ export const RAG_CONFIG = {
   topK: 5,
   minimumSimilarity: 0.42,
   maxQuestionCharacters: 500,
-  targetChunkWords: 400,
+  targetChunkWords: 300,
+  minimumChunkWords: 140,
   chunkOverlapWords: 50,
 } as const;
 

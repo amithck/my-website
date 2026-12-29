@@ -63,6 +63,16 @@ export default function PrivacyPage() {
               <li>Message content</li>
               <li>Subject matter</li>
             </ul>
+            <p className="mt-4 text-slate-700 dark:text-slate-300">
+              When you use the AI chat, your question and relevant public
+              portfolio content are sent to the Google Gemini API to generate
+              an answer. Chat requests use the API&apos;s{" "}
+              <code>store: false</code> option so they are not retained as
+              stored Interactions API resources. Google&apos;s other processing
+              of these requests is governed by its applicable terms and privacy
+              practices. Please don&apos;t share personal or sensitive
+              information in chat.
+            </p>
           </section>
 
           <section>
@@ -84,8 +94,9 @@ export default function PrivacyPage() {
               4. Data Protection
             </h2>
             <p className="text-slate-700 dark:text-slate-300">
-              Your data is treated with confidentiality and is not shared with
-              third parties without your consent, except as required by law.
+              Your data is treated with confidentiality. I share information
+              with service providers needed to operate this website, including
+              Google when you use the AI chat, and as required by law.
             </p>
           </section>
 

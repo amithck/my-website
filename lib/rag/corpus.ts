@@ -1,7 +1,6 @@
 import { portfolioData } from '@/data/portfolio';
 import { slugify } from '@/utils/helpers';
 import { RAG_CONFIG } from './config';
-import { isPrivateCvLine } from './privacy';
 import type { RagSource } from './types';
 
 export interface CorpusDocument {
@@ -41,11 +40,20 @@ function splitLongText(text: string): string[] {
     RAG_CONFIG.targetChunkWords - RAG_CONFIG.chunkOverlapWords;
 
   for (let start = 0; start < words.length; start += stride) {
+    let end = Math.min(start + RAG_CONFIG.targetChunkWords, words.length);
+    const trailingWords = words.length - end;
+    if (
+      trailingWords > 0 &&
+      trailingWords < RAG_CONFIG.minimumChunkWords
+    ) {
+      end = words.length;
+    }
     const chunk = words
-      .slice(start, start + RAG_CONFIG.targetChunkWords)
+      .slice(start, end)
       .join(' ')
       .trim();
     if (chunk) chunks.push(chunk);
+    if (end === words.length) break;
   }
 
   return chunks;
@@ -66,6 +74,15 @@ function addDocument(
 
 export function buildPortfolioDocuments(): CorpusDocument[] {
   const documents: CorpusDocument[] = [];
+  const personalInfo = portfolioData.personalInfo;
+
+  addDocument(documents, {
+    id: 'profile',
+    title: `About ${personalInfo.name}`,
+    source: 'Portfolio',
+    url: '/#about',
+    text: `${personalInfo.name} is a ${personalInfo.title}. ${personalInfo.tagline}.`,
+  });
 
   for (const [index, education] of portfolioData.education.entries()) {
     const text = [
@@ -206,151 +223,105 @@ export function buildMarkdownDocuments(
 ): CorpusDocument[] {
   const documents: CorpusDocument[] = [];
   const content = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
-  const sections = content.split(/(?=^#{1,3}\s+)/m);
+  const blocks: Array<{ headingPath: string[]; text: string }> = [];
+  let headingPath: string[] = [];
+  let bodyLines: string[] = [];
 
-  sections.forEach((section, sectionIndex) => {
-    const sectionTitle = section.match(/^#{1,3}\s+(.+)$/m)?.[1]?.trim();
-    const body = section.replace(/^#{1,3}\s+.+\r?\n?/, '').trim();
-    const text = cleanMarkdown(body);
+  const flushBlock = () => {
+    const text = cleanMarkdown(
+      bodyLines.filter((line) => !/^\s*(?:[-*+]\s*)?TODO\b/i.test(line)).join('\n'),
+    );
+    if (text) blocks.push({ headingPath, text });
+    bodyLines = [];
+  };
 
-    if (!text || /^\s*(?:[-*]\s*)?TODO\b/i.test(text)) return;
-
-    const fullTitle = sectionTitle ? `${title}: ${sectionTitle}` : title;
-    const sectionUrl =
-      source === 'Blog' && sectionTitle
-        ? `${url}#${slugify(sectionTitle)}`
-        : url;
-    addDocument(documents, {
-      id: `${idPrefix}-${sectionIndex + 1}`,
-      title: fullTitle,
-      source,
-      url: sectionUrl,
-      text,
-    });
-  });
-
-  return documents;
-}
-
-const cvSections = [
-  { name: 'Education', marker: /^education$/i, anchor: 'about' },
-  {
-    name: 'Technical Skills',
-    marker: /^technical skills$/i,
-    anchor: 'skills',
-  },
-  { name: 'Projects', marker: /^projects$/i, anchor: 'projects' },
-  { name: 'Experience', marker: /^experience$/i, anchor: 'experience' },
-  {
-    name: 'Publications & Awards',
-    marker: /^publications\s*&\s*awards$/i,
-    anchor: 'publications',
-  },
-  {
-    name: 'Extracurricular',
-    marker: /^extracurricular$/i,
-    anchor: 'activities',
-  },
-] as const;
-
-export function buildCvDocuments(pdfText: string): CorpusDocument[] {
-  const lines = pdfText
-    .replace(/\r/g, '\n')
-    .split('\n')
-    .map((line) => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-  const sections: Array<{ name: string; anchor: string; lines: string[] }> = [];
-  let currentSection: (typeof sections)[number] | undefined;
-
-  for (const line of lines) {
-    const match = cvSections.find(({ marker }) => marker.test(line));
-    if (match) {
-      currentSection = { name: match.name, anchor: match.anchor, lines: [] };
-      sections.push(currentSection);
+  for (const line of content.split(/\r?\n/)) {
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    if (!heading) {
+      bodyLines.push(line);
       continue;
     }
-    if (currentSection && !isPrivateCvLine(line)) {
-      currentSection.lines.push(line);
+
+    flushBlock();
+    const level = heading[1].length;
+    headingPath =
+      level === 1
+        ? []
+        : [...headingPath.slice(0, level - 2), heading[2].trim()];
+  }
+  flushBlock();
+
+  let group: typeof blocks = [];
+  let groupWordCount = 0;
+  let sectionIndex = 0;
+
+  const flushGroup = () => {
+    if (group.length === 0) return;
+
+    const headingPaths = group.map((block) => block.headingPath);
+    const commonPath = [...(headingPaths[0] || [])];
+    for (const pathPart of headingPaths.slice(1)) {
+      let sharedLength = 0;
+      while (
+        sharedLength < commonPath.length &&
+        commonPath[sharedLength] === pathPart[sharedLength]
+      ) {
+        sharedLength += 1;
+      }
+      commonPath.length = sharedLength;
     }
-  }
 
-  const documents: CorpusDocument[] = [];
-  for (const section of sections) {
-    const text = section.lines.join('\n').trim();
-    if (!text) continue;
+    const headingContext = group
+      .map(({ headingPath: pathParts, text }) =>
+        pathParts.length ? `${pathParts.join(' > ')}: ${text}` : text,
+      )
+      .join('\n');
+    const headingSummary = commonPath.length
+      ? commonPath.join(' > ')
+      : Array.from(
+          new Set(headingPaths.map((pathParts) => pathParts[0]).filter(Boolean)),
+        ).join(', ');
+    const titleSuffix = headingSummary ? `: ${headingSummary}` : '';
+    const firstAnchor = headingPaths[0]?.at(-1);
+    const sectionUrl =
+      source === 'Blog' && firstAnchor
+        ? `${url}#${slugify(firstAnchor)}`
+        : url;
 
-    const sourceUrl = `/#${section.anchor}`;
-    const entries =
-      section.name === 'Projects'
-        ? splitAtKnownTitles(
-            text,
-            portfolioData.projects.map((project) => project.title),
-          )
-        : section.name === 'Experience'
-          ? splitAtKnownTitles(
-              text,
-              ['F5 Networks', 'Fidelity Investments'],
-              true,
-            )
-          : section.name === 'Education'
-            ? splitAtKnownTitles(
-                text,
-                portfolioData.education.map((education) => education.school),
-              )
-            : [text];
-
-    entries.forEach((entry, index) => {
-      const chunks = splitLongText(entry);
-      chunks.forEach((chunk, chunkIndex) => {
-        const title =
-          chunks.length > 1
-            ? `CV: ${section.name} (${index + 1}.${chunkIndex + 1})`
-            : `CV: ${section.name}${
-                entries.length > 1 ? ` (${index + 1})` : ''
-              }`;
-        documents.push({
-          id: `cv-${section.name.toLowerCase().replace(/\W+/g, '-')}-${index + 1}${
-            chunkIndex ? `-${chunkIndex + 1}` : ''
-          }`,
-          title,
-          source: 'CV',
-          url: sourceUrl,
-          text: chunk,
-        });
-      });
+    addDocument(documents, {
+      id: `${idPrefix}-${sectionIndex + 1}`,
+      title: `${title}${titleSuffix}`,
+      source,
+      url: sectionUrl,
+      text: headingContext,
     });
+    sectionIndex += 1;
+    group = [];
+    groupWordCount = 0;
+  };
+
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index];
+    const blockWords = wordCount(`${block.headingPath.join(' ')} ${block.text}`);
+    const remainingWords = blocks
+      .slice(index)
+      .reduce(
+        (total, remaining) =>
+          total + wordCount(`${remaining.headingPath.join(' ')} ${remaining.text}`),
+        0,
+      );
+
+    if (
+      group.length > 0 &&
+      groupWordCount >= RAG_CONFIG.targetChunkWords &&
+      remainingWords >= RAG_CONFIG.minimumChunkWords
+    ) {
+      flushGroup();
+    }
+    group.push(block);
+    groupWordCount += blockWords;
   }
+  flushGroup();
 
   return documents;
-}
-
-function splitAtKnownTitles(
-  text: string,
-  titles: string[],
-  allowRepeatedTitles = false,
-): string[] {
-  const lines = text.split('\n');
-  const normalizedTitles = titles.map((title) =>
-    title.toLowerCase().replace(/[^a-z0-9]+/g, ''),
-  );
-  const groups: string[] = [];
-  let current: string[] = [];
-
-  for (const line of lines) {
-    const normalizedLine = line.toLowerCase().replace(/[^a-z0-9]+/g, '');
-    const startsEntry = normalizedTitles.some(
-      (title) =>
-        normalizedLine.includes(title) &&
-        (allowRepeatedTitles || !groups.some((group) => group.includes(line))),
-    );
-
-    if (startsEntry && current.length > 0) {
-      groups.push(current.join(' ').trim());
-      current = [];
-    }
-    current.push(line);
-  }
-  if (current.length > 0) groups.push(current.join(' ').trim());
-
-  return groups.length > 1 ? groups : [text];
 }

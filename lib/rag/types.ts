@@ -1,4 +1,4 @@
-export type RagSource = 'CV' | 'Portfolio' | 'Blog' | 'About me';
+export type RagSource = 'Portfolio' | 'Blog' | 'About me';
 
 export interface RagChunk {
   id: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 
 interface ChatSource {
@@ -14,6 +15,7 @@ interface ChatMessage {
   role: "user" | "assistant";
   text: string;
   sources: ChatSource[];
+  complete: boolean;
 }
 
 const suggestedQuestions = [
@@ -73,8 +75,8 @@ export default function AskMeAnything() {
     setIsSending(true);
     setMessages((current) => [
       ...current,
-      { id: userId, role: "user", text: cleanQuestion, sources: [] },
-      { id: answerId, role: "assistant", text: "", sources: [] },
+      { id: userId, role: "user", text: cleanQuestion, sources: [], complete: true },
+      { id: answerId, role: "assistant", text: "", sources: [], complete: false },
     ]);
 
     try {
@@ -98,6 +100,8 @@ export default function AskMeAnything() {
         updateMessage(setMessages, answerId, (current) => ({
           ...current,
           text: message,
+          sources: [],
+          complete: true,
         }));
         return;
       }
@@ -110,6 +114,7 @@ export default function AskMeAnything() {
       const decoder = new TextDecoder();
       let buffer = "";
       let streamError = "";
+      let streamCompleted = false;
 
       function handleFrame(frame: string) {
         let eventName = "message";
@@ -135,6 +140,18 @@ export default function AskMeAnything() {
         } else if (eventName === "error") {
           const error = JSON.parse(data) as { message?: string };
           streamError = error.message || "I couldn't finish that answer.";
+        } else if (eventName === "done") {
+          streamCompleted = true;
+          updateMessage(setMessages, answerId, (current) => {
+            const unknownAnswer = /^I don't know that one\.?$/i.test(
+              current.text.trim(),
+            );
+            return {
+              ...current,
+              sources: unknownAnswer ? [] : current.sources,
+              complete: true,
+            };
+          });
         }
       }
 
@@ -147,18 +164,27 @@ export default function AskMeAnything() {
         if (done) break;
       }
       if (buffer.trim()) handleFrame(buffer);
+      if (!streamCompleted && !streamError) {
+        streamError = "The answer stream ended unexpectedly. Please try again.";
+      }
       if (streamError) {
         updateMessage(setMessages, answerId, (current) => ({
           ...current,
           text: current.text
             ? `${current.text}\n\n${streamError}`
             : streamError,
+          sources: [],
+          complete: true,
         }));
       }
     } catch {
       updateMessage(setMessages, answerId, (current) => ({
         ...current,
-        text: current.text || "I couldn't connect just now. Please try again.",
+        text: current.text
+          ? `${current.text}\n\nI couldn't connect just now. Please try again.`
+          : "I couldn't connect just now. Please try again.",
+        sources: [],
+        complete: true,
       }));
     } finally {
       setIsSending(false);
@@ -250,16 +276,16 @@ export default function AskMeAnything() {
                       ? "Thinking…"
                       : "")}
                 </p>
-                {message.sources.length > 0 && (
+                {message.complete && message.sources.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {message.sources.map((source) => (
-                      <a
+                      <Link
                         key={`${source.source}-${source.title}-${source.url}`}
                         href={source.url}
                         className="text-xs text-[#c94831] underline underline-offset-2 hover:text-[#142326] focus:outline-none focus:ring-2 focus:ring-[#e85d3f] dark:text-[#ff7658] dark:hover:text-white"
                       >
                         {source.title}
-                      </a>
+                      </Link>
                     ))}
                   </div>
                 )}

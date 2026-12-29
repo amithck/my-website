@@ -14,11 +14,18 @@ function eventFrame(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
+function isRateLimitEvent(error: { code?: string; message?: string }): boolean {
+  return /429|RESOURCE_EXHAUSTED|RATE_LIMIT/i.test(
+    `${error.code || ''} ${error.message || ''}`,
+  );
+}
+
 function streamResponse(
   sources: Array<{ title: string; source: string; url: string; score: number }>,
   stream?: AsyncIterable<{
     event_type?: string;
     delta?: { type?: string; text?: string };
+    error?: { code?: string; message?: string };
   }>,
 ): Response {
   const encoder = new TextEncoder();
@@ -35,8 +42,18 @@ function streamResponse(
         return;
       }
 
+      let failed = false;
       try {
         for await (const item of stream) {
+          if (item.event_type === 'error') {
+            failed = true;
+            send('error', {
+              message: item.error && isRateLimitEvent(item.error)
+                ? 'Gemini is busy right now. Please try again shortly.'
+                : 'I could not finish that answer. Please try again.',
+            });
+            break;
+          }
           if (
             item.event_type === 'step.delta' &&
             item.delta?.type === 'text' &&
@@ -45,7 +62,7 @@ function streamResponse(
             send('token', item.delta.text);
           }
         }
-        send('done', {});
+        if (!failed) send('done', {});
       } catch (error) {
         console.error('Gemini answer stream failed:', error);
         send('error', {
@@ -166,6 +183,7 @@ export async function POST(request: Request) {
       input: buildGroundedInput(context, question),
       system_instruction: SYSTEM_INSTRUCTION,
       stream: true,
+      store: false,
       generation_config: { max_output_tokens: 600 },
     });
 

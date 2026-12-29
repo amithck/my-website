@@ -275,32 +275,43 @@ Your content here...
 
 ## Ask Me Anything (RAG)
 
-The site chat answers questions using the CV, portfolio data, blog posts, and
-`content/about-me.md`. That file contains TODO prompts only; replace them with
-facts you want visitors to ask about. Unfilled TODOs are skipped during
+The site chat answers questions using portfolio data, blog posts, and
+`content/about-me.md`. The chat does not ingest `public/cv.pdf`; maintain the
+resume facts used by the chat in `data/portfolio.ts`. Add only verified,
+shareable facts to `content/about-me.md`. Unfilled TODOs are skipped during
 ingestion.
 
 ### Build and test the knowledge index
 
-Set `GEMINI_API_KEY` in `.env.local`, then run:
+Run the content regression checks without an API key:
+
+```bash
+npm run test:rag:content
+```
+
+Set `GEMINI_API_KEY` in `.env.local` to embed and test the knowledge index:
 
 ```bash
 npm run ingest
 npm run test:rag
 ```
 
+The content checks run without an API key and verify privacy filtering, small
+section merging, heading context, and the populated about-me content.
+
 Ingestion uses `gemini-embedding-2` with 768-dimensional vectors. It creates
 one vector per content chunk, reuses unchanged vectors by content hash, and
 writes the index to `data/rag-index.json`. Commit the generated index with
 content changes so it is included in deployment. Re-run ingestion whenever the
-CV, portfolio, blog, or about-me content changes.
+portfolio, blog, or about-me content changes.
 
-The ingestion pipeline excludes phone numbers, email addresses, URLs, street
-addresses, and the CV's location lines before embedding. It also refuses to
-write the index if contact or address information is detected in a chunk. Do
-not add private contact details or addresses to `content/about-me.md`.
+The corpus omits contact and location fields from portfolio records and the
+ingestion check refuses to write chunks containing detected phone numbers,
+email addresses, or street addresses. Markdown links and raw URLs are stripped
+from text. Do not add private contact details or addresses to
+`content/about-me.md`.
 
-`npm run test:rag` checks 18 questions, including unanswered, off-topic, and
+`npm run test:rag` checks 19 questions, including unanswered, off-topic, and
 prompt-injection examples. It prints retrieved chunks, cosine scores, and
 streamed answers. Review the checks and adjust the relevance cutoff in
 [`lib/rag/config.ts`](lib/rag/config.ts) if relevant questions are rejected or
@@ -309,7 +320,8 @@ unrelated questions retrieve chunks.
 The API uses `gemini-3.5-flash-lite` for streamed generation. Both model IDs and
 the embedding dimension are centralized in
 [`lib/rag/config.ts`](lib/rag/config.ts). Gemini receives the question and
-retrieved, sanitized chunks; the browser never receives the API key.
+retrieved, sanitized chunks for generation, with `store: false`; the browser
+never receives the API key.
 
 ### Blog Utilities
 

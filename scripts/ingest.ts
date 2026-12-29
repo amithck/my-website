@@ -3,10 +3,8 @@ import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadEnvConfig } from '@next/env';
 import { GoogleGenAI } from '@google/genai';
-import pdfParse from 'pdf-parse';
 import { parseFrontmatter } from '@/utils/helpers';
 import {
-  buildCvDocuments,
   buildMarkdownDocuments,
   buildPortfolioDocuments,
   type CorpusDocument,
@@ -56,13 +54,7 @@ async function readExistingIndex(): Promise<RagIndex> {
 }
 
 async function loadCorpus(): Promise<CorpusDocument[]> {
-  const pdfPath = path.join(root, 'public/cv.pdf');
-  const pdfData = await readFile(pdfPath);
-  const extractedCv = await pdfParse(pdfData);
-  const documents = [
-    ...buildCvDocuments(extractedCv.text),
-    ...buildPortfolioDocuments(),
-  ];
+  const documents = buildPortfolioDocuments();
 
   const blogDirectory = path.join(root, 'content/blog');
   const filenames = (await readdir(blogDirectory)).filter((name) =>
