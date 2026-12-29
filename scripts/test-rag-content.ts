@@ -25,6 +25,14 @@ async function main(): Promise<void> {
   }
 
   const portfolioDocuments = buildPortfolioDocuments();
+  assert.ok(
+    portfolioDocuments.some(
+      (document) =>
+        document.title.includes('Geometric Error Prediction') &&
+        document.text.includes('CCM (Cosine Centroid Margin)'),
+    ),
+    'The geometric error prediction chunk should include the CCM name and expansion.',
+  );
   for (const document of portfolioDocuments) {
     assert.equal(
       containsPrivateInformation(`${document.title}\n${document.text}`),

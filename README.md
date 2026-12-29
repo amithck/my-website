@@ -311,9 +311,10 @@ email addresses, or street addresses. Markdown links and raw URLs are stripped
 from text. Do not add private contact details or addresses to
 `content/about-me.md`.
 
-`npm run test:rag` checks 19 questions, including unanswered, off-topic, and
-prompt-injection examples. It prints retrieved chunks, cosine scores, and
-streamed answers. Review the checks and adjust the relevance cutoff in
+`npm run test:rag` checks 23 questions: all four suggested prompts, other
+portfolio questions, and unanswered, off-topic, and prompt-injection cases. It
+prints retrieved chunks, cosine scores, and streamed answers. Review the checks
+and adjust the relevance cutoff in
 [`lib/rag/config.ts`](lib/rag/config.ts) if relevant questions are rejected or
 unrelated questions retrieve chunks.
 
