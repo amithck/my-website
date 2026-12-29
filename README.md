@@ -325,6 +325,8 @@ questions with retrieved, sanitized chunks to Gemini for streamed generation,
 with `store: false`. Contact questions and current-project timeline answers are
 handled directly by the route without calling Gemini. Contact details are
 never included in the RAG index, and the browser never receives the API key.
+Answers use Amith's first-person voice or refer to him by name, rather than
+addressing him as "you".
 
 ### Blog Utilities
 

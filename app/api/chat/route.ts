@@ -166,7 +166,7 @@ export async function POST(request: Request) {
         },
       ],
       undefined,
-      `You can email Amith at ${email} or use the contact form on the portfolio.`,
+      `To contact me, email ${email} or use the contact form on my portfolio.`,
     );
   }
 
@@ -182,7 +182,7 @@ export async function POST(request: Request) {
     }));
     const answer =
       currentProjects.length > 0
-        ? `According to the portfolio timeline, Amith's current projects are:\n\n${currentProjects
+        ? `My current projects are:\n\n${currentProjects
             .map(
               (project) =>
                 `- ${project.title} (${project.startDate || project.year || 'Date not listed'} to ${project.endDate}): ${project.description}`,

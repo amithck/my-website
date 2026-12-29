@@ -49,6 +49,7 @@ async function main(): Promise<void> {
   assert.equal(contactResponse.status, 200);
   const contactEvents = await contactResponse.text();
   const email = portfolioData.personalInfo.email;
+  assert.ok(contactEvents.includes('To contact me'));
   assert.ok(contactEvents.includes(email));
   assert.ok(contactEvents.includes(`mailto:${email}`));
   assert.ok(contactEvents.includes('/#contact'));
@@ -87,6 +88,7 @@ async function main(): Promise<void> {
     (project) => project.endDate?.trim().toLowerCase() === 'present',
   );
   assert.ok(currentProjects.length > 0, 'The timeline should have current projects.');
+  assert.ok(currentProjectAnswer.startsWith('My current projects are:'));
   for (const project of currentProjects) {
     assert.ok(currentProjectAnswer.includes(project.title));
     assert.ok(currentProjectsEvents.includes(`/#${project.id}`));
