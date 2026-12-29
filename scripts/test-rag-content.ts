@@ -11,6 +11,18 @@ function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
+function streamedAnswer(events: string): string {
+  return events
+    .split('\n\n')
+    .reduce((answer, frame) => {
+      const [event, data] = frame.split('\n');
+      if (event !== 'event: token' || !data?.startsWith('data: ')) {
+        return answer;
+      }
+      return answer + (JSON.parse(data.slice(6)) as string);
+    }, '');
+}
+
 async function main(): Promise<void> {
   for (const question of [
     'How can I contact you?',
@@ -60,6 +72,27 @@ async function main(): Promise<void> {
   for (const phone of phoneValues) {
     assert.equal(phoneEvents.includes(phone), false, 'A contact answer exposed a phone number.');
   }
+
+  const currentProjectsResponse = await chatPost(
+    new Request('http://localhost/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'What are your current projects?' }),
+    }),
+  );
+  assert.equal(currentProjectsResponse.status, 200);
+  const currentProjectsEvents = await currentProjectsResponse.text();
+  const currentProjectAnswer = streamedAnswer(currentProjectsEvents);
+  const currentProjects = portfolioData.projects.filter(
+    (project) => project.endDate?.trim().toLowerCase() === 'present',
+  );
+  assert.ok(currentProjects.length > 0, 'The timeline should have current projects.');
+  for (const project of currentProjects) {
+    assert.ok(currentProjectAnswer.includes(project.title));
+    assert.ok(currentProjectsEvents.includes(`/#${project.id}`));
+  }
+  assert.ok(!currentProjectAnswer.includes('On-The-Go Rental System'));
+  assert.ok(!currentProjectAnswer.includes("I don't know that one."));
 
   for (const text of ['Built a test suite.', 'Road trips are fun.', 'Suite stories.', 'https://example.com']) {
     assert.equal(containsPrivateInformation(text), false, `False-positive privacy match: ${text}`);

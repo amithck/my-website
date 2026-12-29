@@ -22,6 +22,13 @@ function isRateLimitEvent(error: { code?: string; message?: string }): boolean {
   );
 }
 
+function isCurrentProjectsQuestion(question: string): boolean {
+  return (
+    /\bprojects?\b/i.test(question) &&
+    /\b(?:current(?:ly)?|ongoing|present)\b/i.test(question)
+  );
+}
+
 function streamResponse(
   sources: Array<{ title: string; source: string; url: string; score: number }>,
   stream?: AsyncIterable<{
@@ -161,6 +168,28 @@ export async function POST(request: Request) {
       undefined,
       `You can email Amith at ${email} or use the contact form on the portfolio.`,
     );
+  }
+
+  if (isCurrentProjectsQuestion(question)) {
+    const currentProjects = portfolioData.projects.filter(
+      (project) => project.endDate?.trim().toLowerCase() === 'present',
+    );
+    const sources = currentProjects.map((project) => ({
+      title: project.title,
+      source: 'Portfolio',
+      url: `/#${project.id}`,
+      score: 1,
+    }));
+    const answer =
+      currentProjects.length > 0
+        ? `According to the portfolio timeline, Amith's current projects are:\n\n${currentProjects
+            .map(
+              (project) =>
+                `- ${project.title} (${project.startDate || project.year || 'Date not listed'} to ${project.endDate}): ${project.description}`,
+            )
+            .join('\n\n')}`
+        : "I don't know that one.";
+    return streamResponse(sources, undefined, answer);
   }
 
   const ragIndex = ragIndexData as RagIndex;
