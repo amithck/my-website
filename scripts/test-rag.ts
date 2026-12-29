@@ -4,14 +4,19 @@ import ragIndexData from '@/data/rag-index.json';
 import { createGeminiClient, embedQuery } from '@/lib/rag/gemini';
 import { RAG_CONFIG } from '@/lib/rag/config';
 import { buildGroundedInput, SYSTEM_INSTRUCTION } from '@/lib/rag/prompt';
-import { rankChunks } from '@/lib/rag/retrieval';
+import {
+  isCurrentProjectsQuestion,
+  rankChunks,
+  retrieveChunksForQuestion,
+  selectCurrentProjectChunks,
+} from '@/lib/rag/retrieval';
 import type { RagIndex } from '@/lib/rag/types';
 
 loadEnvConfig(process.cwd());
 
 interface TestQuestion {
   question: string;
-  expected: string;
+  expected: string | string[];
 }
 
 const testQuestions: TestQuestion[] = [
@@ -32,6 +37,13 @@ const testQuestions: TestQuestion[] = [
   { question: 'What are your views on AI-generated art?', expected: "Musician's take on AI art" },
   { question: 'What are the benefits and challenges of microservices?', expected: 'Getting Started with Microservices' },
   { question: 'What AI research projects have you worked on?', expected: 'Project:' },
+  {
+    question: 'What are your current projects?',
+    expected: [
+      'Post-hoc Calibration under Label Noise',
+      'Geometric Error Prediction in Deep Vision Classifiers',
+    ],
+  },
   { question: 'What did you do at F5 Networks?', expected: 'F5 Networks' },
   { question: 'What have you written about AI art?', expected: "Musician's take on AI art" },
   { question: 'What was your role in the college music club?', expected: 'Diminished 7th' },
@@ -89,28 +101,48 @@ async function main(): Promise<void> {
 
   for (const [indexInTest, test] of testQuestions.entries()) {
     const queryEmbedding = await embedQuery(ai, test.question);
-    const ranked = rankChunks(queryEmbedding, index.chunks);
-    const retrieved = ranked.filter(
-      ({ score }) => score >= RAG_CONFIG.minimumSimilarity,
+    const expectedValues = Array.isArray(test.expected)
+      ? test.expected
+      : [test.expected];
+    const expectedNoMatch =
+      expectedValues.length === 1 && expectedValues[0] === 'NO MATCH';
+    const currentProjectsQuestion = isCurrentProjectsQuestion(test.question);
+    const candidates = currentProjectsQuestion
+      ? selectCurrentProjectChunks(index.chunks)
+      : index.chunks;
+    const ranked = rankChunks(queryEmbedding, candidates);
+    const retrieved = retrieveChunksForQuestion(
+      test.question,
+      queryEmbedding,
+      index.chunks,
     );
-    const expectedNoMatch = test.expected === 'NO MATCH';
-    const expectedChunk = expectedNoMatch
-      ? undefined
-      : ranked.find(({ chunk }) =>
-          chunk.title.toLowerCase().includes(test.expected.toLowerCase()),
-        );
-    if (expectedChunk) relevantScores.push(expectedChunk.score);
+    for (const expected of expectedValues) {
+      const expectedChunk = expectedNoMatch
+        ? undefined
+        : ranked.find(({ chunk }) =>
+            chunk.title.toLowerCase().includes(expected.toLowerCase()),
+          );
+      if (expectedChunk && !currentProjectsQuestion) {
+        relevantScores.push(expectedChunk.score);
+      }
+    }
     if (expectedNoMatch && ranked[0]) noMatchScores.push(ranked[0].score);
     const hasExpected = expectedNoMatch
       ? retrieved.length === 0
-      : retrieved.some(({ chunk }) =>
-          chunk.title.toLowerCase().includes(test.expected.toLowerCase()),
+      : expectedValues.every((expected) =>
+          retrieved.some(({ chunk }) =>
+            chunk.title.toLowerCase().includes(expected.toLowerCase()),
+          ),
         );
     if (!hasExpected) mismatches += 1;
 
     console.log(`\n[${indexInTest + 1}/${testQuestions.length}] ${test.question}`);
     console.log(
-      `Expected: ${test.expected} | Threshold: ${RAG_CONFIG.minimumSimilarity} | ${
+      `Expected: ${expectedValues.join(', ')} | ${
+        currentProjectsQuestion
+          ? 'Current-project timeline filter'
+          : `Threshold: ${RAG_CONFIG.minimumSimilarity}`
+      } | ${
         hasExpected ? 'PASS' : 'CHECK'
       }`,
     );
@@ -118,7 +150,9 @@ async function main(): Promise<void> {
     for (const { chunk, score } of ranked) {
       console.log(
         `  ${score.toFixed(3)} | ${
-          score >= RAG_CONFIG.minimumSimilarity ? 'accepted' : 'below cutoff'
+          currentProjectsQuestion || score >= RAG_CONFIG.minimumSimilarity
+            ? 'accepted'
+            : 'below cutoff'
         } | ${chunk.title} | ${chunk.source} | ${chunk.url}`,
       );
       console.log(`    ${chunk.text.slice(0, 260)}${chunk.text.length > 260 ? '…' : ''}`);

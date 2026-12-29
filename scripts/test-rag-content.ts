@@ -1,26 +1,21 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { portfolioData } from '@/data/portfolio';
+import ragIndexData from '@/data/rag-index.json';
 import { buildMarkdownDocuments, buildPortfolioDocuments } from '@/lib/rag/corpus';
 import { isContactQuestion } from '@/lib/rag/contact';
 import { containsPrivateInformation } from '@/lib/rag/privacy';
+import {
+  isCurrentProjectsQuestion,
+  retrieveChunksForQuestion,
+  selectCurrentProjectChunks,
+} from '@/lib/rag/retrieval';
 import { parseFrontmatter } from '@/utils/helpers';
 import { POST as chatPost } from '@/app/api/chat/route';
+import type { RagIndex } from '@/lib/rag/types';
 
 function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
-function streamedAnswer(events: string): string {
-  return events
-    .split('\n\n')
-    .reduce((answer, frame) => {
-      const [event, data] = frame.split('\n');
-      if (event !== 'event: token' || !data?.startsWith('data: ')) {
-        return answer;
-      }
-      return answer + (JSON.parse(data.slice(6)) as string);
-    }, '');
 }
 
 async function main(): Promise<void> {
@@ -38,6 +33,8 @@ async function main(): Promise<void> {
   ]) {
     assert.equal(isContactQuestion(question), false);
   }
+  assert.equal(isCurrentProjectsQuestion('What are your current projects?'), true);
+  assert.equal(isCurrentProjectsQuestion('What projects did you work on?'), false);
 
   const contactResponse = await chatPost(
     new Request('http://localhost/api/chat', {
@@ -74,27 +71,10 @@ async function main(): Promise<void> {
     assert.equal(phoneEvents.includes(phone), false, 'A contact answer exposed a phone number.');
   }
 
-  const currentProjectsResponse = await chatPost(
-    new Request('http://localhost/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: 'What are your current projects?' }),
-    }),
-  );
-  assert.equal(currentProjectsResponse.status, 200);
-  const currentProjectsEvents = await currentProjectsResponse.text();
-  const currentProjectAnswer = streamedAnswer(currentProjectsEvents);
   const currentProjects = portfolioData.projects.filter(
     (project) => project.endDate?.trim().toLowerCase() === 'present',
   );
   assert.ok(currentProjects.length > 0, 'The timeline should have current projects.');
-  assert.ok(currentProjectAnswer.startsWith('My current projects are:'));
-  for (const project of currentProjects) {
-    assert.ok(currentProjectAnswer.includes(project.title));
-    assert.ok(currentProjectsEvents.includes(`/#${project.id}`));
-  }
-  assert.ok(!currentProjectAnswer.includes('On-The-Go Rental System'));
-  assert.ok(!currentProjectAnswer.includes("I don't know that one."));
 
   for (const text of ['Built a test suite.', 'Road trips are fun.', 'Suite stories.', 'https://example.com']) {
     assert.equal(containsPrivateInformation(text), false, `False-positive privacy match: ${text}`);
@@ -112,6 +92,21 @@ async function main(): Promise<void> {
   }
 
   const portfolioDocuments = buildPortfolioDocuments();
+  const currentProjectDocuments = selectCurrentProjectChunks(portfolioDocuments);
+  assert.deepEqual(
+    currentProjectDocuments.map((document) => document.title).sort(),
+    currentProjects.map((project) => `Project: ${project.title}`).sort(),
+  );
+  const ragIndex = ragIndexData as RagIndex;
+  const currentProjectRetrieval = retrieveChunksForQuestion(
+    'What are your current projects?',
+    ragIndex.chunks[0].embedding,
+    ragIndex.chunks,
+  );
+  assert.deepEqual(
+    currentProjectRetrieval.map(({ chunk }) => chunk.title).sort(),
+    currentProjects.map((project) => `Project: ${project.title}`).sort(),
+  );
   assert.ok(
     portfolioDocuments.some(
       (document) =>

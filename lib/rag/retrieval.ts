@@ -28,12 +28,47 @@ export function retrieveChunks(
   chunks: RagChunk[],
   minimumSimilarity = RAG_CONFIG.minimumSimilarity,
 ): RetrievedChunk[] {
-  return rankChunks(queryEmbedding, chunks)
+  return scoreChunks(queryEmbedding, chunks)
     .filter(({ score }) => score >= minimumSimilarity)
     .slice(0, RAG_CONFIG.topK);
 }
 
+export function isCurrentProjectsQuestion(question: string): boolean {
+  return (
+    /\bprojects?\b/i.test(question) &&
+    /\b(?:current(?:ly)?|ongoing|present)\b/i.test(question)
+  );
+}
+
+export function selectCurrentProjectChunks<
+  T extends Pick<RagChunk, 'id' | 'text'>,
+>(chunks: T[]): T[] {
+  return chunks.filter(
+    (chunk) =>
+      chunk.id.startsWith('project-') &&
+      /\bDates:\s*.+?\bto\s+Present\b/i.test(chunk.text),
+  );
+}
+
+export function retrieveChunksForQuestion(
+  question: string,
+  queryEmbedding: number[],
+  chunks: RagChunk[],
+): RetrievedChunk[] {
+  if (isCurrentProjectsQuestion(question)) {
+    return scoreChunks(queryEmbedding, selectCurrentProjectChunks(chunks));
+  }
+  return retrieveChunks(queryEmbedding, chunks);
+}
+
 export function rankChunks(
+  queryEmbedding: number[],
+  chunks: RagChunk[],
+): RetrievedChunk[] {
+  return scoreChunks(queryEmbedding, chunks).slice(0, RAG_CONFIG.topK);
+}
+
+function scoreChunks(
   queryEmbedding: number[],
   chunks: RagChunk[],
 ): RetrievedChunk[] {
@@ -42,6 +77,5 @@ export function rankChunks(
       chunk,
       score: cosineSimilarity(queryEmbedding, chunk.embedding),
     }))
-    .sort((left, right) => right.score - left.score)
-    .slice(0, RAG_CONFIG.topK);
+    .sort((left, right) => right.score - left.score);
 }

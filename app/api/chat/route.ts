@@ -6,7 +6,7 @@ import { RAG_CONFIG } from '@/lib/rag/config';
 import { isContactQuestion } from '@/lib/rag/contact';
 import { buildGroundedInput, SYSTEM_INSTRUCTION } from '@/lib/rag/prompt';
 import { containsPrivateInformation } from '@/lib/rag/privacy';
-import { retrieveChunks } from '@/lib/rag/retrieval';
+import { retrieveChunksForQuestion } from '@/lib/rag/retrieval';
 import type { RagIndex } from '@/lib/rag/types';
 
 export const runtime = 'nodejs';
@@ -19,13 +19,6 @@ function eventFrame(event: string, data: unknown): string {
 function isRateLimitEvent(error: { code?: string; message?: string }): boolean {
   return /429|RESOURCE_EXHAUSTED|RATE_LIMIT/i.test(
     `${error.code || ''} ${error.message || ''}`,
-  );
-}
-
-function isCurrentProjectsQuestion(question: string): boolean {
-  return (
-    /\bprojects?\b/i.test(question) &&
-    /\b(?:current(?:ly)?|ongoing|present)\b/i.test(question)
   );
 }
 
@@ -170,28 +163,6 @@ export async function POST(request: Request) {
     );
   }
 
-  if (isCurrentProjectsQuestion(question)) {
-    const currentProjects = portfolioData.projects.filter(
-      (project) => project.endDate?.trim().toLowerCase() === 'present',
-    );
-    const sources = currentProjects.map((project) => ({
-      title: project.title,
-      source: 'Portfolio',
-      url: `/#${project.id}`,
-      score: 1,
-    }));
-    const answer =
-      currentProjects.length > 0
-        ? `My current projects are:\n\n${currentProjects
-            .map(
-              (project) =>
-                `- ${project.title} (${project.startDate || project.year || 'Date not listed'} to ${project.endDate}): ${project.description}`,
-            )
-            .join('\n\n')}`
-        : "I don't know that one.";
-    return streamResponse(sources, undefined, answer);
-  }
-
   const ragIndex = ragIndexData as RagIndex;
   if (ragIndex.chunks.length === 0) {
     return NextResponse.json(
@@ -213,7 +184,11 @@ export async function POST(request: Request) {
   try {
     const ai = createGeminiClient();
     const queryEmbedding = await embedQuery(ai, question);
-    const retrieved = retrieveChunks(queryEmbedding, ragIndex.chunks);
+    const retrieved = retrieveChunksForQuestion(
+      question,
+      queryEmbedding,
+      ragIndex.chunks,
+    );
     const sources = retrieved.map(({ chunk, score }) => ({
       title: chunk.title,
       source: chunk.source,

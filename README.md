@@ -322,9 +322,11 @@ The API uses `gemini-3.5-flash-lite` for streamed generation. Both model IDs and
 the embedding dimension are centralized in
 [`lib/rag/config.ts`](lib/rag/config.ts). The API sends other portfolio
 questions with retrieved, sanitized chunks to Gemini for streamed generation,
-with `store: false`. Contact questions and current-project timeline answers are
-handled directly by the route without calling Gemini. Contact details are
-never included in the RAG index, and the browser never receives the API key.
+with `store: false`. Contact questions are handled directly by the route
+without calling Gemini. Current-project questions still use Gemini; retrieval
+limits their context to indexed projects whose timeline end date is `Present`.
+Contact details are never included in the RAG index, and the browser never
+receives the API key.
 Answers use Amith's first-person voice or refer to him by name, rather than
 addressing him as "you".
 
