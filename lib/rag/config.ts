@@ -7,6 +7,8 @@ export const RAG_CONFIG = {
   topK: 5,
   minimumSimilarity: 0.642,
   maxQuestionCharacters: 500,
+  maxConversationMessages: 6,
+  maxConversationMessageCharacters: 3000,
   targetChunkWords: 300,
   minimumChunkWords: 140,
   chunkOverlapWords: 50,

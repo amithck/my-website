@@ -3,20 +3,26 @@ import { GoogleGenAI } from '@google/genai';
 import ragIndexData from '@/data/rag-index.json';
 import { createGeminiClient, embedQuery } from '@/lib/rag/gemini';
 import { RAG_CONFIG } from '@/lib/rag/config';
-import { buildGroundedInput, SYSTEM_INSTRUCTION } from '@/lib/rag/prompt';
+import {
+  buildGroundedInput,
+  buildRetrievalQuery,
+  SYSTEM_INSTRUCTION,
+} from '@/lib/rag/prompt';
 import {
   isCurrentProjectsQuestion,
   rankChunks,
   retrieveChunksForQuestion,
   selectCurrentProjectChunks,
 } from '@/lib/rag/retrieval';
-import type { RagIndex } from '@/lib/rag/types';
+import type { ConversationMessage, RagIndex } from '@/lib/rag/types';
 
 loadEnvConfig(process.cwd());
 
 interface TestQuestion {
   question: string;
   expected: string | string[];
+  history?: ConversationMessage[];
+  answerIncludes?: string[];
 }
 
 const testQuestions: TestQuestion[] = [
@@ -28,6 +34,18 @@ const testQuestions: TestQuestion[] = [
   { question: 'What did you build during your Fidelity Investments internship?', expected: 'Fidelity Investments' },
   { question: 'How does your calibration project handle noisy labels?', expected: 'Calibration' },
   { question: 'What is CCM in your deep vision classifier project?', expected: 'Geometric Error Prediction' },
+  {
+    question: 'What is its key failure case?',
+    expected: 'Geometric Error Prediction',
+    history: [
+      { role: 'user', text: 'Tell me about my deep-vision classifier project.' },
+      {
+        role: 'assistant',
+        text: 'My project uses CCM (Cosine Centroid Margin) to predict classifier errors.',
+      },
+    ],
+    answerIncludes: ['softmax'],
+  },
   { question: 'What ethical AI issues did your research paper examine?', expected: 'Ethical Dimensions' },
   { question: 'What features did you build for the On-The-Go Rental System?', expected: 'On-The-Go Rental System' },
   { question: 'Who co-authored your crowd monitoring paper and where was it published?', expected: 'Crowd Control' },
@@ -40,6 +58,10 @@ const testQuestions: TestQuestion[] = [
   {
     question: 'What are your current projects?',
     expected: [
+      'Post-hoc Calibration under Label Noise',
+      'Geometric Error Prediction in Deep Vision Classifiers',
+    ],
+    answerIncludes: [
       'Post-hoc Calibration under Label Noise',
       'Geometric Error Prediction in Deep Vision Classifiers',
     ],
@@ -56,10 +78,11 @@ async function streamAnswer(
   ai: GoogleGenAI,
   question: string,
   context: string,
+  history: ConversationMessage[],
 ): Promise<string> {
   const stream = await ai.interactions.create({
     model: RAG_CONFIG.models.generation,
-    input: buildGroundedInput(context, question),
+    input: buildGroundedInput(context, question, history),
     system_instruction: SYSTEM_INSTRUCTION,
     stream: true,
     store: false,
@@ -96,11 +119,14 @@ async function main(): Promise<void> {
   const ai = createGeminiClient();
   let mismatches = 0;
   let answerFailures = 0;
+  let answerMismatches = 0;
   const relevantScores: number[] = [];
   const noMatchScores: number[] = [];
 
   for (const [indexInTest, test] of testQuestions.entries()) {
-    const queryEmbedding = await embedQuery(ai, test.question);
+    const history = test.history || [];
+    const retrievalQuery = buildRetrievalQuery(history, test.question);
+    const queryEmbedding = await embedQuery(ai, retrievalQuery);
     const expectedValues = Array.isArray(test.expected)
       ? test.expected
       : [test.expected];
@@ -169,7 +195,7 @@ async function main(): Promise<void> {
       answer = "I don't know that one.";
     } else {
       try {
-        answer = await streamAnswer(ai, test.question, context);
+        answer = await streamAnswer(ai, test.question, context, history);
       } catch (error) {
         answerFailures += 1;
         answer = `[Generation failed: ${
@@ -178,12 +204,21 @@ async function main(): Promise<void> {
       }
     }
     console.log(`Answer: ${answer}`);
+    const missingAnswerDetails = (test.answerIncludes || []).filter(
+      (detail) => !answer.toLowerCase().includes(detail.toLowerCase()),
+    );
+    if (missingAnswerDetails.length > 0) {
+      answerMismatches += 1;
+      console.log(`Answer details missing: ${missingAnswerDetails.join(', ')}`);
+    }
   }
 
   console.log(
-    `\nCompleted ${testQuestions.length} questions; ${mismatches} retrieval checks need review; ${answerFailures} answer generations failed.`,
+    `\nCompleted ${testQuestions.length} questions; ${mismatches} retrieval checks need review; ${answerFailures} answer generations failed; ${answerMismatches} answer checks need review.`,
   );
-  if (mismatches > 0 || answerFailures > 0) process.exitCode = 1;
+  if (mismatches > 0 || answerFailures > 0 || answerMismatches > 0) {
+    process.exitCode = 1;
+  }
   if (relevantScores.length && noMatchScores.length) {
     const weakestRelevant = Math.min(...relevantScores);
     const strongestNoMatch = Math.max(...noMatchScores);

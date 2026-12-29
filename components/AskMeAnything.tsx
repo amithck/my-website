@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
+import { RAG_CONFIG } from "@/lib/rag/config";
 
 interface ChatSource {
   title: string;
@@ -80,10 +81,21 @@ export default function AskMeAnything() {
     ]);
 
     try {
+      const history = messages
+        .filter(
+          (message) =>
+            message.complete &&
+            !message.sources.some((source) => source.source === "Contact"),
+        )
+        .slice(-RAG_CONFIG.maxConversationMessages)
+        .map(({ role, text }) => ({
+          role,
+          text: text.slice(0, RAG_CONFIG.maxConversationMessageCharacters),
+        }));
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: cleanQuestion }),
+        body: JSON.stringify({ question: cleanQuestion, history }),
       });
 
       if (!response.ok) {
@@ -319,9 +331,9 @@ export default function AskMeAnything() {
               </button>
             </form>
             <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-              Portfolio questions are processed by Google Gemini. Greetings,
-              chat-help, and contact questions are answered by this site.
-              Don&apos;t share personal info.
+              Portfolio questions and recent chat context are processed by
+              Google Gemini. Greetings, chat-help, and contact questions are
+              answered by this site. Don&apos;t share personal info.
             </p>
           </div>
         </section>

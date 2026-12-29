@@ -327,6 +327,9 @@ without calling Gemini. Current-project questions still use Gemini; retrieval
 limits their context to indexed projects whose timeline end date is `Present`.
 Simple greetings and questions about what the chat can do also receive short
 site-side replies without calling Gemini.
+For follow-up questions, the widget sends up to six recent completed messages
+as context; the API bounds message sizes and omits history messages containing
+detected contact details before sending context to Gemini.
 Contact details are never included in the RAG index, and the browser never
 receives the API key.
 Answers use Amith's first-person voice or refer to him by name, rather than

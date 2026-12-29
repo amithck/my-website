@@ -21,3 +21,8 @@ export interface RetrievedChunk {
   chunk: RagChunk;
   score: number;
 }
+
+export interface ConversationMessage {
+  role: 'user' | 'assistant';
+  text: string;
+}

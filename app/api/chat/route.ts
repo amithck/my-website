@@ -5,10 +5,14 @@ import { createGeminiClient, embedQuery, getHttpStatus } from '@/lib/rag/gemini'
 import { RAG_CONFIG } from '@/lib/rag/config';
 import { isContactQuestion } from '@/lib/rag/contact';
 import { getSmallTalkResponse } from '@/lib/rag/small-talk';
-import { buildGroundedInput, SYSTEM_INSTRUCTION } from '@/lib/rag/prompt';
+import {
+  buildGroundedInput,
+  buildRetrievalQuery,
+  SYSTEM_INSTRUCTION,
+} from '@/lib/rag/prompt';
 import { containsPrivateInformation } from '@/lib/rag/privacy';
 import { retrieveChunksForQuestion } from '@/lib/rag/retrieval';
-import type { RagIndex } from '@/lib/rag/types';
+import type { ConversationMessage, RagIndex } from '@/lib/rag/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,6 +25,36 @@ function isRateLimitEvent(error: { code?: string; message?: string }): boolean {
   return /429|RESOURCE_EXHAUSTED|RATE_LIMIT/i.test(
     `${error.code || ''} ${error.message || ''}`,
   );
+}
+
+function parseConversationHistory(
+  value: unknown,
+): ConversationMessage[] | null {
+  if (value === undefined) return [];
+  if (
+    !Array.isArray(value) ||
+    value.length > RAG_CONFIG.maxConversationMessages
+  ) {
+    return null;
+  }
+
+  const history: ConversationMessage[] = [];
+  for (const message of value) {
+    if (
+      typeof message !== 'object' ||
+      message === null ||
+      !('role' in message) ||
+      !('text' in message) ||
+      (message.role !== 'user' && message.role !== 'assistant') ||
+      typeof message.text !== 'string' ||
+      !message.text.trim() ||
+      message.text.length > RAG_CONFIG.maxConversationMessageCharacters
+    ) {
+      return null;
+    }
+    history.push({ role: message.role, text: message.text.trim() });
+  }
+  return history;
 }
 
 function streamResponse(
@@ -169,6 +203,19 @@ export async function POST(request: Request) {
     return streamResponse([], undefined, smallTalkResponse);
   }
 
+  const history = parseConversationHistory(
+    'history' in body ? body.history : undefined,
+  );
+  if (!history) {
+    return NextResponse.json(
+      { error: 'Conversation history is invalid or too long. Start a new chat and try again.' },
+      { status: 400 },
+    );
+  }
+  const safeHistory = history.filter(
+    ({ text }) => !containsPrivateInformation(text),
+  );
+
   const ragIndex = ragIndexData as RagIndex;
   if (ragIndex.chunks.length === 0) {
     return NextResponse.json(
@@ -189,7 +236,8 @@ export async function POST(request: Request) {
 
   try {
     const ai = createGeminiClient();
-    const queryEmbedding = await embedQuery(ai, question);
+    const retrievalQuery = buildRetrievalQuery(safeHistory, question);
+    const queryEmbedding = await embedQuery(ai, retrievalQuery);
     const retrieved = retrieveChunksForQuestion(
       question,
       queryEmbedding,
@@ -215,7 +263,7 @@ export async function POST(request: Request) {
 
     const stream = await ai.interactions.create({
       model: RAG_CONFIG.models.generation,
-      input: buildGroundedInput(context, question),
+      input: buildGroundedInput(context, question, safeHistory),
       system_instruction: SYSTEM_INSTRUCTION,
       stream: true,
       store: false,
