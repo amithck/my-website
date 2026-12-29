@@ -319,9 +319,9 @@ export default function AskMeAnything() {
               </button>
             </form>
             <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-              Portfolio questions are processed by Google Gemini. Contact
-              questions are answered by this site. Don&apos;t share personal
-              info.
+              Portfolio questions are processed by Google Gemini. Greetings,
+              chat-help, and contact questions are answered by this site.
+              Don&apos;t share personal info.
             </p>
           </div>
         </section>

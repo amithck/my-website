@@ -66,9 +66,9 @@ export default function PrivacyPage() {
             <p className="mt-4 text-slate-700 dark:text-slate-300">
               Portfolio questions, including current-project questions, and
               relevant public portfolio content are sent to the Google Gemini
-              API to generate an answer. Questions asking how to contact me are
-              answered directly by this site; the email address is not sent to
-              Gemini. Gemini requests use the
+              API to generate an answer. Greetings, chat-capability, and
+              contact questions are answered directly by this site; the email
+              address is not sent to Gemini. Gemini requests use the
               API&apos;s{" "}
               <code>store: false</code> option so they are not retained as
               stored Interactions API resources. Google&apos;s other processing

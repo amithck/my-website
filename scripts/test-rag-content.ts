@@ -5,6 +5,7 @@ import ragIndexData from '@/data/rag-index.json';
 import { buildMarkdownDocuments, buildPortfolioDocuments } from '@/lib/rag/corpus';
 import { isContactQuestion } from '@/lib/rag/contact';
 import { containsPrivateInformation } from '@/lib/rag/privacy';
+import { getSmallTalkResponse } from '@/lib/rag/small-talk';
 import {
   isCurrentProjectsQuestion,
   retrieveChunksForQuestion,
@@ -35,6 +36,19 @@ async function main(): Promise<void> {
   }
   assert.equal(isCurrentProjectsQuestion('What are your current projects?'), true);
   assert.equal(isCurrentProjectsQuestion('What projects did you work on?'), false);
+  assert.ok(getSmallTalkResponse('hi')?.startsWith('Hi!'));
+  assert.ok(getSmallTalkResponse('How can I help?')?.includes('projects'));
+  assert.equal(getSmallTalkResponse('Hi, what did I do at F5?'), undefined);
+
+  const greetingResponse = await chatPost(
+    new Request('http://localhost/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'hi' }),
+    }),
+  );
+  assert.equal(greetingResponse.status, 200);
+  assert.ok((await greetingResponse.text()).includes('Hi!'));
 
   const contactResponse = await chatPost(
     new Request('http://localhost/api/chat', {

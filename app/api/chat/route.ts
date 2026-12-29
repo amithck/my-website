@@ -4,6 +4,7 @@ import { portfolioData } from '@/data/portfolio';
 import { createGeminiClient, embedQuery, getHttpStatus } from '@/lib/rag/gemini';
 import { RAG_CONFIG } from '@/lib/rag/config';
 import { isContactQuestion } from '@/lib/rag/contact';
+import { getSmallTalkResponse } from '@/lib/rag/small-talk';
 import { buildGroundedInput, SYSTEM_INSTRUCTION } from '@/lib/rag/prompt';
 import { containsPrivateInformation } from '@/lib/rag/privacy';
 import { retrieveChunksForQuestion } from '@/lib/rag/retrieval';
@@ -161,6 +162,11 @@ export async function POST(request: Request) {
       undefined,
       `To contact me, email ${email} or use the contact form on my portfolio.`,
     );
+  }
+
+  const smallTalkResponse = getSmallTalkResponse(question);
+  if (smallTalkResponse) {
+    return streamResponse([], undefined, smallTalkResponse);
   }
 
   const ragIndex = ragIndexData as RagIndex;
