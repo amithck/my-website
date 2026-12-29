@@ -15,7 +15,7 @@ export default function ExperienceSection() {
 
         <div className="border-t border-[#cbd0c7] dark:border-slate-700">
           {experience.map((exp, idx) => (
-            <article key={idx} className="group grid lg:grid-cols-[7rem_1fr] gap-6 lg:gap-12 py-8 border-b border-[#cbd0c7] dark:border-slate-700">
+            <article id={`experience-${idx + 1}`} key={idx} className="group grid lg:grid-cols-[7rem_1fr] gap-6 lg:gap-12 py-8 border-b border-[#cbd0c7] dark:border-slate-700">
               <div className="font-mono text-xs text-[#e85d3f]">0{idx + 1}<br /><span className="text-slate-500">{exp.startDate}</span></div>
               <div>
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-3">

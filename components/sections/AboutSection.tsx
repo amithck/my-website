@@ -43,8 +43,8 @@ export default function AboutSection() {
           <div>
             <h3 className="font-mono text-xs uppercase tracking-[0.22em] text-[#e85d3f] mb-5">Education / 02 records</h3>
             <div className="border-t border-[#cbd0c7] dark:border-slate-700">
-                {education.map((edu) => (
-                  <div key={`${edu.school}-${edu.degree}`} className="py-6 border-b border-[#cbd0c7] dark:border-slate-700">
+                {education.map((edu, index) => (
+                  <div id={`education-${index + 1}`} key={`${edu.school}-${edu.degree}`} className="py-6 border-b border-[#cbd0c7] dark:border-slate-700">
                     <p className="text-xl font-bold tracking-tight text-[#142326] dark:text-white">
                       {edu.degree} in {edu.field}
                     </p>

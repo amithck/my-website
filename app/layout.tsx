@@ -4,6 +4,7 @@ import "./globals.css";
 import RootProvider from "@/components/RootProvider";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
+import AskMeAnything from "@/components/AskMeAnything";
 
 export const metadata: Metadata = {
   title: siteMetadata.title,
@@ -73,6 +74,7 @@ export default function RootLayout({
             <Navigation />
             <main className="flex-grow">{children}</main>
             <Footer />
+            <AskMeAnything />
           </div>
         </RootProvider>
       </body>
